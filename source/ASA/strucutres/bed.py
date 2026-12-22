@@ -14,7 +14,7 @@ def is_clear_search_death_screen():
 
 def is_open_respawn():
     # if teleporter is open then we are not in the bed spawn screen
-    return template.check_template("beds_title_respawn", 0.7) and not teleporter.is_open()
+    return template.check_template("beds_title_respawn", 0.8) and not teleporter.is_open()
 
 
 def is_open():

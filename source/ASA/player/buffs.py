@@ -47,4 +47,6 @@ class check_buffs:
         elif self.is_starving():
             type = 3
         player_inventory.close()
+
+        time.sleep(0.2)
         return type

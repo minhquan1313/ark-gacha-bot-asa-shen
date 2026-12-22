@@ -66,6 +66,16 @@ keymap = {
     "insert": 0x2D,
     "delete": 0x2E,
     "hyphen": 0xBD,
+    "equals": 0xBB,
+    "comma": 0xBC,
+    "period": 0xBE,
+    "slash": 0xBF,
+    "backslash": 0xDC,
+    "semicolon": 0xBA,
+    "apostrophe": 0xDE,
+    "quote": 0xDE,
+    "leftbracket": 0xDB,
+    "rightbracket": 0xDD,
     "leftshift": 0xA0,
     "tilde": 0xC0,
 }
@@ -176,6 +186,7 @@ def action_down(input_action: str, *, should_pause: bool = True):
     if should_pause:
         action_gate.before_ark_action()
     input_key = local_player.get_input_settings(input_action)
+
     hwnd = windows.ark_hwnd()
     if _send_mouse_button(input_key, True):
         return
@@ -184,6 +195,8 @@ def action_down(input_action: str, *, should_pause: bool = True):
         ctypes.windll.user32.PostMessageW(hwnd, mouse_message, 0, _mouse_lparam(hwnd))
         return
     vk_code = keymap_return(input_key)
+    if input_action == "ShowTribeChat":
+        print(f"input key = {input_key}| vkcode = {vk_code}")
     ctypes.windll.user32.PostMessageW(hwnd, WM_KEYDOWN, vk_code, 0)
 
 
@@ -319,6 +332,16 @@ def close_ark_with_console_exit():
     return False
 
 
+def init_tribe_chat():
+    """This init to help player when it stuck with console, it type in chat instead, other player won't see the chat"""
+    press_key("ShowTribeChat")
+    time.sleep(0.2)
+    press_key("ShowTribeChat")
+    time.sleep(1)
+    press_key("Enter")
+    time.sleep(0.5)
+
+
 """
 FUNCTIONS FOR MOUSE MOVEMENT
 """
@@ -328,6 +351,7 @@ current_pitch = 0.0
 player_pitch_minimum = -80.0
 player_pitch_max = 87.0
 was_initialized = False
+force_ccc_after_disconnect = False
 _CCC_NOT_PROVIDED = object()
 
 
@@ -445,6 +469,14 @@ def zero_center_no_ccc():
 
     Should only be used after multiple dedi interaction, turn to dedi, then go back without doing ccc(for quicker process)
     """
+    global force_ccc_after_disconnect
+
+    check_init_yp()
+
+    if force_ccc_after_disconnect:
+        force_ccc_after_disconnect = False
+        zero_center()
+        return
 
     turn_to(settings.station_yaw, 0)
 
@@ -468,6 +500,7 @@ def zero_opposite(target_yaw: float | None = None, target_pitch: float | None = 
 
     global current_yaw
     global current_pitch
+    global was_initialized
 
     if target_yaw is None:
         target_yaw = settings.station_yaw + 180
@@ -484,6 +517,7 @@ def zero_opposite(target_yaw: float | None = None, target_pitch: float | None = 
 
         target = float(target_yaw)
         set_yaw(target, ccc_data)
+        was_initialized = True
     except Exception as e:
         logs.logger.error(f"error processing data into floats: {e}")
 
@@ -500,6 +534,7 @@ def zero_center(target_yaw: float | None = None, target_pitch: float | None = No
 
     global current_yaw
     global current_pitch
+    global was_initialized
 
     if target_yaw is None:
         target_yaw = settings.station_yaw
@@ -516,6 +551,7 @@ def zero_center(target_yaw: float | None = None, target_pitch: float | None = No
 
         target = float(target_yaw)
         set_yaw(target, ccc_data)
+        was_initialized = True
     except Exception as e:
         logs.logger.error(f"error processing data into floats: {e}")
 
@@ -527,11 +563,6 @@ def get_yaw_pitch(use_cache=True, reset_state=True):
     global current_yaw
     global current_pitch
     ccc_data = console.console_ccc(reset_state)
-    # print(
-    #     "🚀 ~ utils.py:363 ~ get_yaw_pitch ~ ccc_data:",
-    #     ccc_data,
-    #     type(ccc_data).__name__,
-    # )
 
     if ccc_data is None:
         if use_cache:
@@ -569,10 +600,7 @@ def turn_right(degrees):
     """
 
     global current_yaw
-    global was_initialized
-    if not was_initialized:
-        get_yaw_pitch()
-        was_initialized = True
+    check_init_yp()
 
     windows.turn(degrees, 0)
     current_yaw = float(current_yaw)
@@ -588,10 +616,7 @@ def turn_left(degrees):
     """
 
     global current_yaw
-    global was_initialized
-    if not was_initialized:
-        get_yaw_pitch()
-        was_initialized = True
+    check_init_yp()
 
     windows.turn(-degrees, 0)
     current_yaw = float(current_yaw)
@@ -607,10 +632,7 @@ def turn_down(degrees):
     """
 
     global current_pitch
-    global was_initialized
-    if not was_initialized:
-        get_yaw_pitch()
-        was_initialized = True
+    check_init_yp()
 
     current_pitch = float(current_pitch)
     allowed = int(min(abs(player_pitch_minimum - current_pitch), degrees))
@@ -627,10 +649,7 @@ def turn_up(degrees):
     """
 
     global current_pitch
-    global was_initialized
-    if not was_initialized:
-        get_yaw_pitch()
-        was_initialized = True
+    check_init_yp()
 
     current_pitch = float(current_pitch)
     allowed = int(min(abs(player_pitch_max - current_pitch), degrees))
@@ -649,11 +668,8 @@ def turn_to(yaw: float, pitch: float):
 
     global current_yaw
     global current_pitch
-    global was_initialized
 
-    if not was_initialized:
-        get_yaw_pitch()
-        was_initialized = True
+    check_init_yp()
 
     inital_pitch = current_pitch
     inital_yaw = current_yaw
@@ -670,3 +686,10 @@ def turn_to(yaw: float, pitch: float):
     else:
         turn_down(-diff_pitch)
     current_pitch = pitch
+
+
+def check_init_yp():
+    global was_initialized
+    if not was_initialized:
+        get_yaw_pitch()
+        was_initialized = True

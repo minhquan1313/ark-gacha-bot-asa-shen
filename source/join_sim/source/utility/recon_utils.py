@@ -53,24 +53,30 @@ def register_roi(items: dict[RoiRegionReconKey, RoiRegion]):
 
 def template_await_true(func, sleep_amount: float, *args):
     count = 0
-    while not func(*args):
+
+    v = bool(func(*args))
+    while not v:
         if count >= sleep_amount * 20:
             break
         time.sleep(0.05)
+        v = bool(func(*args))
         count += 1
-    return func(*args)
+
+    return v
 
 
-def template_await_false(func, timeout: float, *args):
+def template_await_false(func, sleep_amount: float, *args):
     count = 0
-    v = func(*args)
+
+    v = bool(func(*args))
     while v:
-        v = func(*args)
-        if count >= timeout * 20:
+        if count >= sleep_amount * 20:
             break
         time.sleep(0.05)
+        v = bool(func(*args))
         count += 1
-    return func(*args)
+
+    return v
 
 
 def get_region_roi(region):

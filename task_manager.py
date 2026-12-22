@@ -205,10 +205,10 @@ def prepare():
     scheduler = task_scheduler()
 
     pego_data = load_resolution_data("json_files/pego.json")
-    for index, entry_pego in enumerate(pego_data):
+    for _index, entry_pego in enumerate(pego_data):
         teleporter = entry_pego["teleporter"]
         delay = entry_pego["delay"]
-        task = stations.PegoStation(index, teleporter, delay)
+        task = stations.PegoStation(teleporter, delay)
         scheduler.add_task(task)
 
     gacha_data = load_resolution_data("json_files/gacha.json")
@@ -236,7 +236,7 @@ def prepare():
 
     for index, route in enumerate(load_craft_config()["generalCraftData"]):
         if valid_craft_route(route):
-            scheduler.add_task(stations.CraftStation(route, index))
+            scheduler.add_task(stations.CraftStation(route))
         else:
             logs.logger.warning(f"Skipping craft entry {index + 1}: configure teleport, item, and output dedis.")
 

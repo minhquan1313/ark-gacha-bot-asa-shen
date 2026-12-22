@@ -46,7 +46,7 @@ def parse_loginusers(vdf_text: str):
     """Parse Steam loginusers.vdf account blocks used by the transfer helper."""
     accounts: list[SteamAccount] = []
     for steam_id, block, _start, _end in _iter_account_blocks(vdf_text):
-        account_name = _block_value(block, "AccountName")
+        account_name = _block_value(block, "AccountName").strip()
         if not account_name:
             continue
         accounts.append(
@@ -115,11 +115,18 @@ def account_to_dict(account: SteamAccount):
 
 def update_allow_auto_login(vdf_text: str, account_name: str):
     """Set AllowAutoLogin to 1 only inside the selected AccountName block."""
+    updated_text, _stored_name = _prepare_auto_login(vdf_text, account_name)
+    return updated_text
+
+
+def _prepare_auto_login(vdf_text: str, account_name: str):
+    """Return the updated VDF and the exact stored name for Steam's registry value."""
     for _steam_id, block, start, end in _iter_account_blocks(vdf_text):
-        if _block_value(block, "AccountName") != account_name:
+        stored_name = _block_value(block, "AccountName")
+        if stored_name.strip() != account_name.strip():
             continue
         updated_block = _set_block_value(block, "AllowAutoLogin", "1")
-        return vdf_text[:start] + updated_block + vdf_text[end:]
+        return vdf_text[:start] + updated_block + vdf_text[end:], stored_name
     raise ValueError(f"Steam account was not found in loginusers.vdf: {account_name}")
 
 
@@ -127,7 +134,8 @@ def select_auto_login_account(account_name: str, path: Path | None = None):
     """Persist Steam auto-login settings for the requested account."""
     vdf_path = Path(path) if path is not None else loginusers_path()
     text = vdf_path.read_text(encoding="utf-8", errors="replace")
-    vdf_path.write_text(update_allow_auto_login(text, account_name), encoding="utf-8")
+    updated_text, stored_name = _prepare_auto_login(text, account_name)
+    vdf_path.write_text(updated_text, encoding="utf-8")
     subprocess.run(
         [
             "reg",
@@ -138,7 +146,7 @@ def select_auto_login_account(account_name: str, path: Path | None = None):
             "/t",
             "REG_SZ",
             "/d",
-            account_name,
+            stored_name,
             "/f",
         ],
         check=False,

@@ -4,7 +4,7 @@ from typing import Literal, overload
 import source.gacha_bot.config
 from source.ASA.player import player_inventory, player_state
 from source.ASA.strucutres import inventory, teleporter
-from source.gacha_bot import pego
+from source.gacha_bot import pego, stations
 from source.gacha_bot.deposit_config import (
     DEDI_CONFIG_PATH,
     collection_destination_error,
@@ -128,7 +128,7 @@ def _turn_to_object(item: DediStorageState):
 
 def _open_inventory_template(
     template_name: str,
-    route_metadata: str,
+    teleport: str,
     route_object: DediStorageState,
     object_name: str,
 ):
@@ -139,6 +139,10 @@ def _open_inventory_template(
         attempt += 1
         logs.logger.error(f"{object_name} was not opened; retrying {attempt}/{source.gacha_bot.config.grinder_attempts}")
         inventory.close()
+
+        player_state.check_state()
+        teleporter.teleport_not_default(teleport)
+
         _restore_route_view()
         _turn_to_object(route_object)
         inventory.open()
@@ -293,8 +297,6 @@ def _process_crystal_routes(
 
     capture_route_ready(f"Crystal route {_route_teleport_name(route)}")
 
-    utils.zero_center()
-
     process_dedi_list_route(route, route_metadata, "crystal")
 
     for index, vault in enumerate(_items(route["vault"]), start=1):
@@ -322,6 +324,8 @@ def process_dedi_list_route(
     batch_start_index = 0
     player_inventory.g_last_check_can_transfer = True
 
+    utils.get_yaw_pitch()
+
     dedi_list = _items(route["dedi"])
 
     for index, item in enumerate(dedi_list):
@@ -344,7 +348,7 @@ def process_dedi_list_route(
             # Case when user put check on every dedi = 1, so we need to ignore this loop
             if inventory.was_server_lag_last_open_long and batch_start_index <= index:
                 logs.logger.warning(f"Server lag detected - retrying dedi from {batch_start_index + 1} to {index + 1}")
-                utils.zero_center()
+                utils.get_yaw_pitch()
                 for retry_index in range(batch_start_index, index + 1):
                     retry_item = dedi_list[retry_index]
                     process_fast_dedi(route, retry_item, retry_index, _type)
@@ -363,33 +367,28 @@ def _process_grindable_routes(routes: list[GrindableDepositRoute]):
 
     active_index = _first_active_grinder_index(routes)
     if active_index is None:
-        logs.logger.error("No active grinder found in depositGrindableData; dropping useless inventory at the first grindable teleport and skipping grindable routes.")
-        route_metadata = _teleport_to_route(routes[0])
-        drop_useless()
+        logs.logger.error("No active grinder found in depositGrindableData;")
         return True
 
     active_route = routes[active_index]
-    route_metadata = _teleport_to_route(active_route)
+    teleport = _teleport_to_route(active_route)
 
-    utils.zero_center()
-    _process_grinder(active_route, route_metadata)
+    utils.get_yaw_pitch()
+    _process_grinder(active_route, teleport)
 
     # Process the current station where has same grinder
-    utils.zero_center()
-    if not process_dedi_list_route(active_route, route_metadata, "grinder"):
+    if not process_dedi_list_route(active_route, teleport, "grinder"):
         return False
 
     # Process the rest stations except the one that has grinder
     for index, route in enumerate(routes):
         if index == active_index:
             continue
-        route_metadata = _teleport_to_route(route)
+        teleport = _teleport_to_route(route)
 
-        utils.zero_center()
-        if not process_dedi_list_route(route, route_metadata, "grinder"):
+        utils.get_yaw_pitch()
+        if not process_dedi_list_route(route, teleport, "grinder"):
             return False
-
-    drop_useless()
 
     return True
 
@@ -463,6 +462,10 @@ def craft(route: CraftRoute):
     _teleport_to_route(route, cached=True)
 
     for i, crafter in enumerate(crafters):
+        if not stations.should_craft[route["teleport"]][crafter["item"]]:
+            logs.logger.warning(f"Skipping craft from crafter {i + 1}[{crafter['item']}]")
+            continue
+
         player_state.check_disconnected()
         utils.get_yaw_pitch()
         _turn_to_object(crafter)
@@ -486,7 +489,8 @@ def craft(route: CraftRoute):
 
         if not g_is_still_have_items:
             logs.logger.warning(f"Stop craft from crafter {i + 1}[{crafter['item']}] as detected no resource to craft")
-            return True
+            stations.should_craft[route["teleport"]][crafter["item"]] = False
+            continue
 
         if not _deposit_collect_items(route, dedis, "crafted-item"):
             return False
@@ -500,16 +504,16 @@ def deposit_all():
     deposit_config = load_deposit_config()
     crystal_routes = deposit_config["depositCrystalData"]
     grindable_routes = deposit_config["depositGrindableData"]
+
     for index, route in enumerate(crystal_routes):
-        if g_is_still_have_items:
-            _process_crystal_routes(
-                route,
-                open_first_route_crystals=index == 0,
-            )
-        else:
+        if not g_is_still_have_items:
             break
 
+        _process_crystal_routes(route, index == 0)
+
     if g_is_still_have_items:
-        return _process_grindable_routes(grindable_routes)
-    else:
-        return True
+        _process_grindable_routes(grindable_routes)
+
+    drop_useless()
+
+    return True

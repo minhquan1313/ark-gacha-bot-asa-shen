@@ -189,7 +189,7 @@ def open_deposit_all(teleporter_name: str, item: DediStorageState, *, ensure_res
                     # NOTHING ON PLAYER INVENTORY, SO NOTHING TO DEPOSIT, RETURN TRUE
                     inventory.close()
                     return True
-        elif not player_inventory.is_can_transfer_all() and not is_can_deposit() or is_empty():
+        elif not player_inventory.is_can_transfer_all() and (not is_can_deposit() or is_empty()):
             inventory.close()
             return True
 
@@ -240,7 +240,7 @@ def open_deposit_stack(count: int, teleporter_name: str, item: DediStorageState,
                     # NOTHING ON PLAYER INVENTORY, SO NOTHING TO DEPOSIT, RETURN TRUE
                     inventory.close()
                     return True
-        elif not player_inventory.is_can_transfer_all() and not is_can_deposit() or is_empty():
+        elif not player_inventory.is_can_transfer_all() and (not is_can_deposit() or is_empty()):
             inventory.close()
             return True
 

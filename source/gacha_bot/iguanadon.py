@@ -2,6 +2,7 @@ import time
 
 import settings
 import source.gacha_bot.config
+from source.ASA import common_actions
 from source.ASA.player import player_inventory, player_state
 from source.ASA.strucutres import inventory, teleporter
 from source.gacha_bot import stations
@@ -69,6 +70,8 @@ def berry_collection(turn_down=0):
 def berry_station():
     global should_drop_useless
 
+    utils.zero_center()
+
     berry_collection(0)
 
     berry_collection(50)
@@ -77,29 +80,41 @@ def berry_station():
 
 
 def _seed_reset():
-    inventory.transfer_all_from()  # doing this should prevent the seed not appearing first try
+    inventory.transfer_all_from()  # doing this should prevent the seed prompt not appearing first try
+    inventory.close()
+
+    if not open():
+        return
+
+    dl = utils_simple.get_default_clock()
+    while not player_inventory.is_can_transfer_all() and not dl():
+        inventory.transfer_all_from()
+
+        if player_state.check_disconnected():
+            open(True)
+
     player_inventory.search_and_transfer(settings.berry_type)
 
 
 def seed(type):
     if inventory.is_open():
         _seed_reset()
-        inventory.close()
 
         # ENSURE PROCESS
         with inventory.detect_lag_long_process():
-            iguanadon_open()
+            open()
             if inventory.was_server_lag_last_open_long and inventory.is_open():
                 time.sleep(1)
                 _seed_reset()
 
         if type == 2 and stations.did_collect_tek_troughs and player_inventory.is_can_drop():
             time.sleep(0.2)
+            player_inventory.transfer_all_inventory()
             player_inventory.drop_all_inv()  # doing this second time round to drop everything else that is not needed by the bot
 
             # ENSURE PROCESS
             inventory.close()
-            iguanadon_open()
+            open()
 
         time.sleep(0.1)
 
@@ -107,8 +122,7 @@ def seed(type):
     utils.press_key("Use")
     time.sleep(2)
 
-    iguanadon_open()
-    if inventory.is_open():
+    if open():
         inventory.search_in_object("seed")
 
         if settings.iguanadon_seed_throw_amount > 0:
@@ -117,8 +131,7 @@ def seed(type):
 
             # ENSURE
             with inventory.detect_lag_long_process():
-                iguanadon_open()
-                if inventory.is_open() and inventory.was_server_lag_last_open_long:
+                if open() and inventory.was_server_lag_last_open_long:
                     inventory.search_in_object("seed")
                     inventory.popcorn(settings.iguanadon_seed_throw_amount)
 
@@ -132,21 +145,12 @@ def seed(type):
     time.sleep(0.2)
 
 
-def iguanadon_open():
-    attempt = 0
-    time.sleep(0.2)
-    inventory.open()
-    while not inventory.is_open():
-        attempt += 1
-        logs.logger.debug(f"the iguanadon could not be accessed retrying {attempt} / {source.gacha_bot.config.iguanadon_attempts}")
-        utils.zero_center()
-        time.sleep(0.2)
-        inventory.open()
-        if attempt >= source.gacha_bot.config.iguanadon_attempts:
-            logs.logger.error(f"the iguanadon could not be accesssed after {attempt} attempts")
-            break
+def open(ccc=False):
+
+    view = common_actions.ObjectViewMetaData()
+    return common_actions.open_object_generic(settings.iguanadon, view, name="Iguanadon", ccc=ccc)
 
 
 def iguanadon():
-    iguanadon_open()
+    open(True)
     seed(2)

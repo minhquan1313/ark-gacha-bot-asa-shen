@@ -66,6 +66,10 @@ def open():
         if template.template_await_true(is_open, 3):
             logs.logger.debug("inventory opened")
             time.sleep(0.2)
+
+            is_can_transfer_all()
+            is_can_drop()
+
             return
 
         # check state of the char before redoing
@@ -77,18 +81,23 @@ def open():
 
 def close():
     attempts = 0
+    checked = False
+
     while is_open():
         attempts += 1
         logs.logger.debug(f"trying to close objects inventory {attempts} / {config.inventory_close_attempts}")
-
-        is_can_transfer_all()
+        if not checked:
+            checked = True
+            is_can_transfer_all()
+            is_can_drop()
 
         windows.click(
             variables.get_pixel_loc("close_inv_x"),
             variables.get_pixel_loc("close_inv_y"),
         )
         if not template.template_await_false(is_open, 2):
-            return time.sleep(0.3)
+            time.sleep(0.3)
+            return
 
         if attempts >= config.inventory_close_attempts:
             logs.logger.error(f"unable to close the objects inventory after {attempts} attempts")
@@ -150,7 +159,30 @@ def drop_all_inv():
             variables.get_pixel_loc("drop_all_x"),
             variables.get_pixel_loc("transfer_all_y"),
         )
+
+        if template.template_await_false(is_can_drop, 3):
+            drop_all_item_cosmetic()
+
         time.sleep(0.1)
+
+
+def drop_all_item_cosmetic():
+    if not is_open():
+        return
+
+    logs.logger.debug("dropping all items cosmetic")
+    time.sleep(0.2)
+
+    windows.click(variables.get_pixel_loc("cosmetic_inventory_x"), variables.get_pixel_loc("inventory_y"))
+
+    template.template_await_false(is_open, 2)
+    time.sleep(0.2)
+
+    windows.click(variables.get_pixel_loc("drop_all_cosmetic_x"), variables.get_pixel_loc("transfer_all_y"))
+    time.sleep(0.2)
+
+    windows.click(variables.get_pixel_loc("inventory_x"), variables.get_pixel_loc("inventory_y"))
+    time.sleep(0.1)
 
 
 def transfer_all_inventory():

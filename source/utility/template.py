@@ -179,22 +179,30 @@ def get_region_roi(region: RoiRegion):
 
 def template_await_true(func, sleep_amount: float, *args):
     count = 0
-    while not bool(func(*args)):
+
+    v = bool(func(*args))
+    while not v:
         if count >= sleep_amount * 20:
             break
         time.sleep(0.05)
+        v = bool(func(*args))
         count += 1
-    return bool(func(*args))
+
+    return v
 
 
 def template_await_false(func, sleep_amount: float, *args):
     count = 0
-    while bool(func(*args)):
+
+    v = bool(func(*args))
+    while v:
         if count >= sleep_amount * 20:
             break
         time.sleep(0.05)
+        v = bool(func(*args))
         count += 1
-    return bool(func(*args))
+
+    return v
 
 
 def _masked_gray_capture(
