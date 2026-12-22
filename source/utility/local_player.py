@@ -1,11 +1,14 @@
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
 import psutil
 
 ark_path: Path | None = None
+_input_settings_cache: dict[str, dict[str, str]] = {}
+_input_settings_lock = threading.Lock()
 
 
 def path(process_name):
@@ -65,32 +68,32 @@ def get_fov():
     return float(required_user_setting("FOVMultiplier"))
 
 
-def get_input_settings(input_name, input_path=None):
-    """Read an action binding from ARK Input.ini or the running game path."""
+def get_input_settings(input_name: str, input_path: str | os.PathLike[str] | None = None):
+    """Resolve a binding from Input.ini, loading each file only once per run."""
     if input_path is None:
         base_path = get_base_path()
         input_path = os.path.join(base_path, "ShooterGame", "Saved", "Config", "Windows", "input.ini")
 
-    if not os.path.exists(input_path):
-        raise FileNotFoundError(f"Input settings file not found: {input_path}")
+    cache_path = os.path.normcase(os.path.abspath(input_path))
+    with _input_settings_lock:
+        if cache_path not in _input_settings_cache:
+            if not os.path.exists(cache_path):
+                raise FileNotFoundError(f"Input settings file not found: {input_path}")
 
-    with open(input_path, "r", encoding="utf-8", errors="replace") as file:
-        if input_name == "ConsoleKeys":
-            for line in file:
-                if input_name in line:
-                    name, value = line.strip().split("=")
-                    return value
+            bindings = {}
+            with open(cache_path, "r", encoding="utf-8", errors="replace") as file:
+                for line in file:
+                    line = line.strip()
+                    if line.startswith("ConsoleKeys="):
+                        bindings.setdefault("ConsoleKeys", line.split("=", 1)[1])
+                        continue
+                    match = re.match(
+                        r'ActionMappings=\(ActionName="([^"]+)",.*Key=([A-Za-z0-9_]+)\)',
+                        line,
+                    )
+                    if match:
+                        bindings.setdefault(match.group(1), match.group(2))
 
-        for line in file:
-            match = re.match(
-                r'ActionMappings=\(ActionName="([^"]+)",.*Key=([A-Za-z0-9_]+)\)',
-                line.strip(),
-            )
-            if match:
-                action_name = match.group(1)
-                key = match.group(2)
+            _input_settings_cache[cache_path] = bindings
 
-                if action_name == input_name:
-                    return key
-
-    return input_name
+        return _input_settings_cache[cache_path].get(input_name, input_name)

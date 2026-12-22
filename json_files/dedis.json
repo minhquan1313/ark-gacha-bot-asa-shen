@@ -7,52 +7,52 @@
         "items": [
           {
             "location": {
-              "yaw": 156.07,
-              "pitch": -28.56
+              "yaw": 154.67,
+              "pitch": -16.48
+            },
+            "crouched": true
+          },
+          {
+            "location": {
+              "yaw": -173.49,
+              "pitch": -19.81
+            },
+            "crouched": true
+          },
+          {
+            "location": {
+              "yaw": -173.84,
+              "pitch": -11.93
             },
             "crouched": false
           },
           {
             "location": {
-              "yaw": 155.72,
-              "pitch": -12.81
+              "yaw": 152.57,
+              "pitch": -9.48
             },
             "crouched": false
           },
           {
             "location": {
-              "yaw": 154.84,
-              "pitch": 12.22
+              "yaw": 150.47,
+              "pitch": 11.69
             },
             "crouched": false
           },
           {
             "location": {
-              "yaw": -172.79,
-              "pitch": 12.04
+              "yaw": -171.04,
+              "pitch": 10.64
             },
             "crouched": false
           },
           {
             "location": {
-              "yaw": -172.79,
-              "pitch": -15.08
+              "yaw": -133.42,
+              "pitch": -23.66
             },
-            "crouched": false
-          },
-          {
-            "location": {
-              "yaw": -171.91,
-              "pitch": -37.65
-            },
-            "crouched": false
-          },
-          {
-            "location": {
-              "yaw": -131.32,
-              "pitch": -44.65
-            },
-            "crouched": false
+            "crouched": true
           },
           {
             "location": {

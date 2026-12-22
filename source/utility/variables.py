@@ -39,6 +39,10 @@ data = {
     "cancel_name_tp_y": 760,
     "download_player_x": 450,
     "download_player_y": 940,
+    "cosmetic_inventory_x": 655,
+    "inventory_y": 135,
+    "inventory_x": 250,
+    "drop_all_cosmetic_x": 1576,
 }
 
 

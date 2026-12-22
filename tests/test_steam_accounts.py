@@ -62,18 +62,25 @@ class SteamAccountsTests(unittest.TestCase):
         self.assertIn('"AllowAutoLogin"    "1"', updated.split('"222"')[1])
 
     def test_select_auto_login_account_writes_vdf_and_registry(self):
+        """Select an account even when Steam saved its name with trailing whitespace."""
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "loginusers.vdf"
-            path.write_text(SAMPLE_LOGINUSERS, encoding="utf-8")
+            padded = SAMPLE_LOGINUSERS.replace('"beta"', '"beta "')
+            path.write_text(padded, encoding="utf-8")
+            selected = load_steam_accounts(path)[0]["account_name"]
+            self.assertEqual(selected, "beta")
 
             with patch("source.launcher.utils.steam_accounts.subprocess.run") as run:
-                select_auto_login_account("beta", path)
+                select_auto_login_account(selected, path)
 
             updated = path.read_text(encoding="utf-8")
 
         self.assertIn('"AllowAutoLogin"    "1"', updated.split('"222"')[1])
+        self.assertIn('"beta "', updated)
         self.assertEqual(run.call_count, 2)
-        self.assertIn("AutoLoginUser", run.call_args_list[0].args[0])
+        registry_command = run.call_args_list[0].args[0]
+        self.assertIn("AutoLoginUser", registry_command)
+        self.assertEqual(registry_command[registry_command.index("/d") + 1], "beta ")
         self.assertIn("RememberPassword", run.call_args_list[1].args[0])
 
     def test_launch_steam_uses_registered_main_uri(self):

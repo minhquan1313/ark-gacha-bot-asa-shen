@@ -2,15 +2,18 @@ import time
 from typing import Callable
 
 import settings
+from source.ASA import config
 from source.ASA.player import player_state
-from source.ASA.strucutres import inventory, teleporter
+from source.ASA.strucutres import bed, inventory, teleporter
 from source.logs import gachalogs as logs
 from source.utility import utils, utils_simple
 from source.utility.types import ObjectAim, ObjectTurn
 
 
 class ObjectViewMetaData:
-    crouch_data: bool
+    crouch_data = False
+    is_zero_center = False
+    _precise = False
 
     yaw: float = 0.0
     pit: float = 0.0
@@ -29,32 +32,43 @@ class ObjectViewMetaData:
     ):
         self.crouch_data = crouched
 
-        self.yaw = settings.station_yaw
-
         if precise_data is not None:
             self.yaw = precise_data.get("yaw")
-            self.pitch = precise_data.get("pitch")
-            self.look = self._look_precise
+            self.pit = precise_data.get("pitch")
+            self._precise = True
         elif turn_data is not None:
             self.t_up = turn_data.get("up", 0.0)
             self.t_do = turn_data.get("down", 0.0)
             self.t_le = turn_data.get("left", 0.0)
             self.t_ri = turn_data.get("right", 0.0)
-            self.look = self._look_turn
-        else:
-            raise ValueError("Require turn_data or precise_data")
+            self.is_zero_center = {self.t_up, self.t_do, self.t_le, self.t_ri} == {0}
 
-    def look(self):
-        pass
+    def look(self, get_yp=True):
+        if get_yp:
+            utils.get_yaw_pitch()
+
+        if self._precise:
+            self._look_precise()
+        else:
+            self._look_turn()
+
+        time.sleep(0.2)
+
+    def open(self): ...
+    def look_open(self): ...
 
     def crouch(self):
         h = player_state.human
         h.crouch() if self.crouch_data else h.reset_crouch()
 
     def _look_turn(self):
+        logs.logger.debug("Looking with turn...")
         self.crouch()
 
         utils.zero_center_no_ccc()
+
+        if self.is_zero_center:
+            return
 
         if self.t_up:
             utils.turn_up(self.t_up)
@@ -65,59 +79,92 @@ class ObjectViewMetaData:
         if self.t_ri:
             utils.turn_right(self.t_ri)
 
-        time.sleep(0.2)
-
     def _look_precise(self):
+        logs.logger.debug("Looking with precise y/p...")
         self.crouch()
 
         utils.turn_to(self.yaw, self.pit)
 
-        time.sleep(0.2)
 
-
-def open_structure_and_check(
+def open_object_generic(
     teleport: str,
     view_data: ObjectViewMetaData,
     is_open: Callable[..., bool] = inventory.is_open,
     *,
     name="Object",
-    attempt_limit: int = 0,
-    time_limit: int = 0,
+    open_action: Callable[..., None] = inventory.open,
+    #
+    max_attempts: int = 3,
+    #
+    use_deadline: bool = True,
+    timeout: int = 0,
+    #
+    allow_suicide: bool = True,
+    ccc: bool = False,
 ):
+    """Aim at an object and retry opening it, recovering by teleport between attempts.
 
-    check_with_time = False
-    check_with_attempt = False
+    Each attempt calls view_data.look() and open_action(), then checks is_open().
+    The default inventory opener performs its own retries before returning. If
+    opening still fails and another attempt is allowed, check the player state
+    and retrigger the destination teleport to recover from lag or a wrong location.
 
-    if attempt_limit:
-        check_with_attempt = True
+    With use_deadline=True (default), ignore max_attempts and stop after a failed
+    attempt once timeout has elapsed. A timeout of 0 uses config.timeout_deadline.
+    With use_deadline=False, ignore timeout and allow max_attempts opener calls.
+    These are outer attempts; the opener's internal retries are counted separately.
+    The deadline is checked between operations and cannot interrupt a blocking call.
 
-    temp = utils_simple.get_default_timeout_value()
-    if time_limit:
-        check_with_time = True
-        temp = time_limit
+    Return True if the object is already open or opens successfully, otherwise
+    return False when the selected limit is reached. With allow_suicide=True,
+    spawn at settings.bed_spawn on exhaustion. False skips that final respawn and
+    protects the explicit recovery teleport; nested player-state recovery is not
+    covered by that protection and a protected teleport can raise RuntimeError.
+    """
+    logs.logger.debug(f"Attempting to open {name} at {teleport}...")
 
-    dl = utils_simple.get_default_clock(temp)
+    if not timeout:
+        timeout = config.timeout_deadline
 
-    view_data.look()
-    inventory.open()
+    if ccc:
+        utils.get_yaw_pitch()
+
+    dl = utils_simple.get_default_clock(timeout)
 
     attempt = 0
-    while not is_open():
+    is_opened = is_open()
+
+    while not is_opened:
         attempt += 1
 
-        if (check_with_attempt and attempt > attempt_limit) or (check_with_time and dl()):
-            logs.logger.error(f"{name} at {teleport} failed to access after {attempt} attempts")
-            return False
+        view_data.look(attempt != 1)
+        open_action()
 
-        inventory.open()
-        if is_open():
+        is_opened = is_open()
+        if is_opened:
             return True
-        else:
-            logs.logger.debug(f"{name} at {teleport} could not be accessed, retrying {attempt}{f' / {attempt_limit}' if attempt_limit else ' inf'}")
 
-            player_state.check_state()
+        should_stop = (use_deadline and dl()) or (not use_deadline and attempt >= max_attempts)
+        if should_stop:
+            logs.logger.error(f"Open {name} at {teleport} failed after {attempt} attempts")
+
+            if allow_suicide:
+                bed.spawn_in(settings.bed_spawn)
+
+                utils.get_yaw_pitch()
+                teleporter.teleport_not_default(teleport)
+                view_data.look(True)
+            break
+
+        logs.logger.debug(f"Open {name} at {teleport} failed, retrying {attempt}{f' / {max_attempts}' if use_deadline is False else ''}")
+        player_state.check_state()
+        if allow_suicide:
             teleporter.teleport_not_default(teleport)
-            utils.get_yaw_pitch()
-            view_data.look()
+        else:
+            with teleporter.prevent_suicide_recovery():
+                teleporter.teleport_not_default(teleport)
 
-    return True
+    return is_opened
+
+
+def _action_chain(): ...

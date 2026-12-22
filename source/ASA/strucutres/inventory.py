@@ -134,9 +134,7 @@ def open(crouch_if_problem=True):
             return  # DONE
         else:
             # Hot fix, sometime server is super laggy, so if the teleport being open(on previous check to make sure player is teleported)
-            if teleporter.is_open():
-                teleporter.close()
-                return
+            teleporter.close()
             # check state of the char before redoing
             player_state.check_state(crouch=crouch_if_problem)
 
@@ -150,11 +148,15 @@ def open(crouch_if_problem=True):
 
 def close():
     attempts = 0
+    checked = False
+
     while is_open():
         attempts += 1
         logs.logger.debug(f"trying to close objects inventory {attempts} / {source.ASA.config.inventory_close_attempts}")
-        player_inventory.is_can_transfer_all()
-        player_inventory.is_can_drop()
+        if not checked:
+            checked = True
+            player_inventory.is_can_transfer_all()
+            player_inventory.is_can_drop()
 
         windows.click(
             variables.get_pixel_loc("close_inv_x"),
@@ -297,22 +299,13 @@ def craft_item(item: str, count: int = 1, key="a"):
         # CRAFT-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
         logs.logger.debug(f"crafting {count} of {item}")
 
-        windows.click(
-            inv_slots["x"],
-            inv_slots["y"],
-        )
+        windows.click(inv_slots["x"], inv_slots["y"])
         for _ in range(count):
             if player_state.check_disconnected():
                 return
-            windows.move_mouse(
-                inv_slots["x"],
-                inv_slots["y"],
-            )
+            windows.move_mouse(inv_slots["x"], inv_slots["y"])
             utils.press_key(key)
             if _ + 1 < count:
                 time.sleep(0.1)
-        windows.move_mouse(
-            2,
-            2,
-        )
+        windows.move_mouse(2, 2)
         time.sleep(0.1)

@@ -1,8 +1,10 @@
 import time
 
+import settings
 import source.gacha_bot.config
+from source.ASA import common_actions
 from source.ASA.player import player_inventory
-from source.ASA.strucutres import inventory
+from source.ASA.strucutres import bed, inventory
 from source.logs import gachalogs as logs
 from source.utility import template, utils, utils_simple
 from source.utility.debug_screenshots import CAPTURE_PEGO_CRYSTAL, capture_for
@@ -23,6 +25,7 @@ def auto_assign_crystal():
 
 
 def look():
+    utils.zero_center_no_ccc()
     utils.turn_up(15)
     time.sleep(0.2)
 
@@ -30,11 +33,13 @@ def look():
 first_time = True
 
 
-def pego_pickup(teleporter_name: str):
+def pego_pickup(teleporter_name: str, name: str):
     global first_time
 
-    look()
-    open(teleporter_name)
+    view = common_actions.ObjectViewMetaData(False, turn_data={"up": 15})
+    common_actions.open_object_generic(teleporter_name, view, name=name, ccc=True)
+
+    # open(teleporter_name)
     if inventory.is_open():  # prevents pego being FLUNG
         # if player_inventory.is_can_drop():
         #     player_inventory.drop_all_inv()
@@ -58,23 +63,33 @@ def pego_pickup(teleporter_name: str):
         # ENSURE ALL CRYSTAL IS TRANSFERRED
         # So it won't break the next checking crystals in player hotbar process
         if not is_crystal_hotbar_visible():
-            open(teleporter_name)
+            # open(teleporter_name)
+            common_actions.open_object_generic(teleporter_name, view, name=name)
             inventory.close()
 
             if not is_crystal_hotbar_visible() and player_inventory.g_last_check_can_drop and first_time:
                 auto_assign_crystal()
 
                 if not is_crystal_hotbar_visible():
-                    import winsound
+                    common_actions.open_object_generic(teleporter_name, view, name=name)
+                    auto_assign_crystal()
 
-                    for _ in range(3):
-                        winsound.Beep(800, 200)
-                        time.sleep(0.1)
-                    raise RuntimeError("Please manually assign crystals to hotbar first")
+                    if not is_crystal_hotbar_visible():
+                        import winsound
+
+                        for _ in range(3):
+                            winsound.Beep(800, 200)
+                            time.sleep(0.1)
+                        raise RuntimeError("Please manually assign crystals to hotbar first")
+
+                # Extra step just to make sure it all signed to all hotbar
+                auto_assign_crystal()
+
         first_time = False
 
 
-def open(teleporter_name: str):
+def _open(teleporter_name: str):
+    look()
     inventory.open()
 
     attempt = 0
@@ -82,10 +97,11 @@ def open(teleporter_name: str):
     while not inventory.is_open():
         attempt += 1
         logs.logger.debug(f"the pego at {teleporter_name} could not be accessed retrying {attempt} / {source.gacha_bot.config.pego_attempts}")
+
         utils.zero_center()
-        utils.turn_up(15)
-        time.sleep(0.2)
+        look()
         inventory.open()
         if dl():
             logs.logger.error(f"the pego at {teleporter_name} could not be accesssed after {attempt} attempts")
+            bed.spawn_in(settings.bed_spawn)
             break

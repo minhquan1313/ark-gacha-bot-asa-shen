@@ -63,7 +63,7 @@ def open():
             # check state of char which should close out of any windows we are in or rejoin the game
             player_state.check_state()
 
-            look_down_teleport_safe()
+            look_safe()
             time.sleep(0.2)
         else:
             logs.logger.debug("teleporter opened")
@@ -77,7 +77,7 @@ def open():
             bed.spawn_in(settings.bed_spawn)
             time.sleep(20)
             utils.zero_center()  # reseting the chars pitch/yaw
-            look_down_teleport_raw()
+            _look()
             time.sleep(0.2)
             dl.reset()
 
@@ -110,17 +110,18 @@ def close():
             break
 
 
-def look_down_teleport_safe():
-    utils.set_pitch(-80)
-    time.sleep(0.2)
-
-
-def look_down_teleport_raw():
+def _look():
     utils.turn_down(180)
 
 
-def look_down_teleport():
-    look_down_teleport_raw()
+def look_safe():
+    utils.get_yaw_pitch()
+    _look()
+    time.sleep(0.2)
+
+
+def look():
+    _look()
     time.sleep(0.2)
 
 
@@ -135,106 +136,115 @@ def teleport_not_default(teleporter_name: str, fallback_bed_name=None):
         # I'm not sure when this if will be called, but I'll keep it here because the original code already include it
         if not allow_suicide:
             _stop_for_manual_recovery("reaching the teleporter requires bed fast travel")
-        look_down_teleport()
+        look()
         bed.fast_travel(fallback_bed_name)
         time.sleep(0.2)
 
     if not is_open():
-        look_down_teleport()
+        look()
         open()
 
-    if is_open():
-        player_state.human.is_on_tp()
+    if not is_open():
+        return
 
-        dl = utils_simple.get_default_clock()
-        while True:
-            if dl():
-                if not allow_suicide:
-                    _stop_for_manual_recovery("teleporter destination list did not load")
-                player_state.reset_state()
-                time.sleep(0.3)
+    player_state.human.is_on_tp()
 
-                bed.spawn_in(fallback_bed_name)
+    dl = utils_simple.get_default_clock()
+    while True:
+        if dl():
+            if not allow_suicide:
+                _stop_for_manual_recovery("teleporter destination list did not load")
+            player_state.reset_state()
+            time.sleep(0.3)
 
-                look_down_teleport()
+            bed.spawn_in(fallback_bed_name)
 
-                open()
-                if not is_open():
-                    return
+            look()
 
-                dl.reset()
-
-            # ENSURE TP IS OPEN AND SERVER LOADED PROCESS
-            dl2 = utils_simple.get_default_clock(3)
-            detected = False
-            while not dl2():
-                windows.click(
-                    variables.get_pixel_loc("first_bed_slot_x"),
-                    variables.get_pixel_loc("first_bed_slot_y"),
-                )
-                if template.template_await_true(template.check_teleporter_orange, 0.3):
-                    # Server list loaded
-                    detected = True
-                    break
-                else:
-                    logs.logger.warning("orange pixel for teleporter ready not found - list not loaded")
-                    if allow_suicide:
-                        player_state.check_disconnected()
-
-            if detected:
-                break
-
-            time.sleep(0.3)  # preventing the orange text from the starting teleport screen messing things up
-
-        counter = 0
-        while template.check_template_no_bounds("search", 0.7):
-            counter += 1
-
-            windows.click(
-                variables.get_pixel_loc("search_bar_bed_alive_x"),
-                variables.get_pixel_loc("search_bar_bed_y"),
-            )  # im lazy this is the same position as the teleporter search bar
-
-            logs.logger.debug(f'Writing "{teleporter_name}" to search')
-            utils.ctrl_a()
-            utils.write(teleporter_name)
-            time.sleep(0.5)
-            if counter >= 3:
-                logs.logger.error("search still detected likely did type anything")
-                break
-
-        dl = utils_simple.get_default_clock(3)
-        while not template.check_teleporter_orange():
-            windows.click(
-                variables.get_pixel_loc("first_bed_slot_x"),
-                variables.get_pixel_loc("first_bed_slot_y"),
-            )
-            if template.template_await_true(template.check_teleporter_orange, 0.5) or dl():
-                break
-
-        if not template.check_teleporter_orange():
-            logs.logger.warning("orange pixel for teleporter ready not found likely already on the tp we are just exiting the tp treating it as the tp we should be on")
-            close()  # closing out as either the TP couldnt be found however we still want to change to the station yaw so we still continue
-        else:
-            windows.click(
-                variables.get_pixel_loc("first_bed_slot_x"),
-                variables.get_pixel_loc("first_bed_slot_y"),
-            )
-            time.sleep(0.2)
-            windows.click(
-                variables.get_pixel_loc("spawn_button_x"),
-                variables.get_pixel_loc("spawn_button_y"),
-            )
-
-            if template.template_await_true(template.white_flash, 1):
-                logs.logger.debug("white flash detected waiting for up too 5 seconds")
-                template.template_await_false(template.white_flash, 5)
-
-            # Extra step to ensure we are teleported(not sitting at the old teleport due to server lag/save)
             open()
+            if not is_open():
+                return
+
+            dl.reset()
+
+        # ENSURE TP IS OPEN AND SERVER LOADED PROCESS
+        dl2 = utils_simple.get_default_clock(3)
+        detected = False
+        while not dl2():
+            windows.click(
+                variables.get_pixel_loc("first_bed_slot_x"),
+                variables.get_pixel_loc("first_bed_slot_y"),
+            )
+            if template.template_await_true(template.check_teleporter_orange, 0.3):
+                # Server list loaded
+                detected = True
+                break
+            else:
+                logs.logger.warning("orange pixel for teleporter ready not found - list not loaded")
+                if allow_suicide:
+                    player_state.check_disconnected()
+
+        if detected:
+            break
+
+        time.sleep(0.3)  # preventing the orange text from the starting teleport screen messing things up
+
+    counter = 0
+    while template.check_template_no_bounds("search", 0.7):
+        counter += 1
+
+        windows.click(
+            variables.get_pixel_loc("search_bar_bed_alive_x"),
+            variables.get_pixel_loc("search_bar_bed_y"),
+        )  # im lazy this is the same position as the teleporter search bar
+
+        logs.logger.debug(f'Writing "{teleporter_name}" to search')
+        utils.ctrl_a()
+        utils.write(teleporter_name)
+        time.sleep(0.5)
+        if counter >= 3:
+            logs.logger.error("search still detected likely did type anything")
+            break
+
+    dl = utils_simple.get_default_clock(3)
+    while not template.check_teleporter_orange():
+        windows.click(
+            variables.get_pixel_loc("first_bed_slot_x"),
+            variables.get_pixel_loc("first_bed_slot_y"),
+        )
+        if template.template_await_true(template.check_teleporter_orange, 0.5) or dl():
+            break
+
+    if not template.check_teleporter_orange():
+        logs.logger.warning("orange pixel for teleporter ready not found likely already on the tp we are just exiting the tp treating it as the tp we should be on")
+        close()  # closing out as either the TP couldnt be found however we still want to change to the station yaw so we still continue
+        time.sleep(0.5)
+    else:
+        windows.click(
+            variables.get_pixel_loc("first_bed_slot_x"),
+            variables.get_pixel_loc("first_bed_slot_y"),
+        )
+        time.sleep(0.2)
+        windows.click(
+            variables.get_pixel_loc("spawn_button_x"),
+            variables.get_pixel_loc("spawn_button_y"),
+        )
+
+        if template.template_await_true(template.white_flash, 1):
+            logs.logger.debug("white flash detected waiting for up too 5 seconds")
+            template.template_await_false(template.white_flash, 5)
+
+        # Extra step to ensure we are teleported(not sitting at the old teleport due to server lag/save)
+        dl.reset()
+        open()
+
+        if dl():
+            return teleport_not_default(teleporter_name, fallback_bed_name)
+        else:
             close()
             time.sleep(0.5)
-            # DONE
-        if settings.singleplayer:  # single player for some reason changes view angles when you tp
-            utils.current_pitch = 0
-            look_down_teleport()
+        # DONE
+
+    if settings.singleplayer:  # single player for some reason changes view angles when you tp
+        utils.current_pitch = 0
+        look()

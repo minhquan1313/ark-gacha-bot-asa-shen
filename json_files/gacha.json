@@ -24,11 +24,11 @@
     "side": "right"
   },
   {
-    "teleporter": "GACHAPAIR4",
+    "teleporter": "GACHAPAIR_4",
     "side": "left"
   },
   {
-    "teleporter": "GACHAPAIR4",
+    "teleporter": "GACHAPAIR_4",
     "side": "right"
   },
   {
@@ -77,22 +77,6 @@
   },
   {
     "teleporter": "GACHAPAIR10",
-    "side": "right"
-  },
-  {
-    "teleporter": "GACHAPAIR11",
-    "side": "left"
-  },
-  {
-    "teleporter": "GACHAPAIR11",
-    "side": "right"
-  },
-  {
-    "teleporter": "GACHAPAIR12",
-    "side": "left"
-  },
-  {
-    "teleporter": "GACHAPAIR12",
     "side": "right"
   },
   {
@@ -237,6 +221,86 @@
   },
   {
     "teleporter": "GACHAPAIR30",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR31",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR31",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR32",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR32",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR33",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR33",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR34",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR34",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR35",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR35",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR36",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR36",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR37",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR37",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR38",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR38",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR39",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR39",
+    "side": "right"
+  },
+  {
+    "teleporter": "GACHAPAIR40",
+    "side": "left"
+  },
+  {
+    "teleporter": "GACHAPAIR40",
     "side": "right"
   }
 ]

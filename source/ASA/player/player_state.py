@@ -83,9 +83,11 @@ def smart_wait_structure_with_teleport(
     if should_check_state:
         check_state()  # Leave tek pod if in tek pod
 
-    teleporter.look_down_teleport()
+    teleporter.look()
 
     dl = utils_simple.get_default_clock(delay)
+
+    logs.logger.debug("Starting smart teleporting check as joined signal detection...")
     while not teleporter.is_open():
         dl2 = utils_simple.get_default_clock(3)
         while not dl2() and not teleporter.is_open():
@@ -104,7 +106,7 @@ def smart_wait_structure_with_teleport(
             # check state of char which should close out of any windows we are in or rejoin the game
             check_state()
 
-            teleporter.look_down_teleport_safe()
+            teleporter.look_safe()
             time.sleep(0.2)
         else:
             # Good to go
@@ -112,6 +114,7 @@ def smart_wait_structure_with_teleport(
             if should_close_teleport:
                 teleporter.close()
 
+            logs.logger.debug("Joined, everything is ready!")
             return True
     return True
 
@@ -137,8 +140,14 @@ def check_disconnected():
                 # letting everything load back in
                 smart_wait_structure_with_teleport()
 
-        utils.was_initialized = False
+        utils.get_yaw_pitch()
+        utils.force_ccc_after_disconnect = True
         should_check_buff.force_timed_out()
+        utils_simple.reset_all_clocks()
+        if teleporter._last_teleporter_name:
+            teleporter.teleport_not_default(teleporter._last_teleporter_name)
+
+        logs.logger.warning("Joined back and all recovers are ready.")
 
         return True
 
@@ -154,7 +163,7 @@ def reset_state(crouch=True):
     transmitter.close()
 
     # Ensure not the bed_title from teleport but the actual bed spawn screen
-    if template.template_await_false(bed.is_open, 1):
+    if template.template_await_false(bed.is_open, 3):
         # guessing the char died will respawn it if the char hasnt died and it just in a tekpod screen it will just exit when it cant find its target bed
         capture_state("character dead", 1)
         bed.spawn_in(settings.bed_spawn)
@@ -164,12 +173,19 @@ def reset_state(crouch=True):
         human.reset_crouch()
 
 
+init_tribe = False
+
+
 def check_state(*, crouch=True, should_replesh=True, should_wait_structure=True):
     # mainliy checked at the start of every task to check for food / water on the char
     global should_check_buff
+    global init_tribe
 
-    if check_disconnected():
-        return
+    check_disconnected()
+
+    if not init_tribe:
+        init_tribe = True
+        utils.init_tribe_chat()
 
     reset_state(crouch)
     logs.logger.debug("Checking player buff")
@@ -189,12 +205,17 @@ def check_state(*, crouch=True, should_replesh=True, should_wait_structure=True)
             # assuming 30 seconds should replenish the player back to 100/100
             time.sleep(30)
             source.gacha_bot.render.leave_tekpod()
+
+            time.sleep(1)
+            teleporter.teleport_not_default(teleporter._last_teleporter_name)
             time.sleep(1)
 
     if not utils.was_initialized:
-        logs.logger.debug("Doing init location")
         utils.was_initialized = True
 
+        logs.logger.debug("Doing init location")
+
         utils.get_yaw_pitch()
+
         if should_wait_structure:
             smart_wait_structure_with_teleport(should_check_state=False, first_wait=0)
